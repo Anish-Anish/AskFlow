@@ -169,9 +169,6 @@ the kernel and run every cell in order, once. Expect about 4 hours.
 `training/results/training_log.json` and `loss.png`; the scores and every reply in
 `training/results/evaluation.json`; the exact package versions in `training/environment.txt`.
 
-**The first run** is kept, with its outputs, in [training/archive](training/archive/README.md). The
-notebook changed since: an end token, a validation split, and a loss on the answer only.
-
 ## Known limits
 
 - The trained model has not been run together with this version of the app, and neither has a
