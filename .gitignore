@@ -27,6 +27,8 @@ frontend/dist/
 # Training runs and caches
 unsloth_compiled_cache/
 training/outputs*/
+training/results/
+training/environment.txt
 
 # Evaluation results: git keeps the folder, not the files in it
 training/evaluation_result/*

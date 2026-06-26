@@ -92,7 +92,7 @@ backend/          The server (Python, Flask)
   services/         scheduler, alerts, repeats, Slack messages, and calls to other servers
   core/             settings and the app's own database
 model_server/     Serves the fine-tuned model on a GPU, and the stand-in for the demo
-evaluation/       Measures the model (see EVALUATION.md)
+evaluation/       Measures the model (175 held-out questions, Pydantic validation, component accuracy)
 schema/           The store's tables and sample data
 postman/          The API requests, to try without the screens
 stack.sh          Runs it all on one computer
@@ -148,7 +148,7 @@ the period to end. A pipeline that fails three times in a row is no longer shown
 | Model | Trained on | Result | What it measures |
 |---|---|---|---|
 | First run, June 2026 | 828 examples, 207 held out (1,035 in all), 500 steps (about 2.4 epochs) | **92%** (46 of 50 held-out questions) | Well-formed pipeline YAML: it loads and has a pipeline in it. **Not** exact match, **not** correctness |
-| New model | 6,981 examples | not run yet | Exact match, components and more: see [EVALUATION.md](EVALUATION.md) |
+| Full run | 6,981 examples, 300 validation, 175 held-out test (best checkpoint at step 3,750, val loss 0.0324) | **74.9%** exact match (131/175), **91.1%** components (1,219/1,338), **98.3%** valid pipeline format (172/175), **100%** valid YAML | Strict Pydantic schema parsing + component-level match on held-out questions (greedy decoding) |
 
 The model learned an earlier version of the pipeline format. A few names have changed since, so
 [model_generator.py](backend/services/model_generator.py) renames them as each reply arrives.
@@ -165,9 +165,11 @@ The model learned an earlier version of the pipeline format. A few names have ch
 **Run it** on the GPU machine: open [training/fine_tuning.ipynb](training/fine_tuning.ipynb), restart
 the kernel and run every cell in order, once. Expect about 4 hours.
 
-**Where the results are:** the model in `training/final_model_full/`; the losses in
-`training/results/training_log.json` and `loss.png`; the scores and every reply in
-`training/results/evaluation.json`; the exact package versions in `training/environment.txt`.
+**Outputs when run:** running the notebook writes the adapter to `training/final_model_full/`,
+losses to `training/results/training_log.json` and `loss.png`, evaluation replies to
+`training/results/evaluation.json`, and package versions to `training/environment.txt`
+(model weights and run artifacts are excluded from git; see `training/fine_tuning.ipynb` for the
+saved run outputs).
 
 ## Known limits
 

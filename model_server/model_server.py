@@ -14,8 +14,7 @@ Then point the backend at it:
     MODEL_SERVER_URL=http://localhost:9000   (same box)
     # or http://<workspace-public-host>:9000  (if the backend runs elsewhere)
 
-It serves the fine-tuned adapter in training/final_model. To serve the base model instead,
-for a fair comparison (see EVALUATION.md):
+It serves the fine-tuned adapter in training/final_model (override with MODEL_PATH=training/final_model_full for the full-dataset run). To serve the base model instead:
     MODEL_PATH=unsloth/qwen2.5-14b-instruct-unsloth-bnb-4bit flask --app ...
 
 Test it directly:
