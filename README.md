@@ -140,7 +140,7 @@ the period to end. A pipeline that fails three times in a row is no longer shown
 | Base model | Qwen2.5-14B-Instruct |
 | Method | QLoRA (4-bit), rank 16, 500 steps (2.4 epochs) |
 | Training examples, this model | 828 of 1,035 question and pipeline pairs; 207 held out |
-| Dataset now | 8,917 pairs, 7,619 different questions. 7,326 are ready for the next training run ([fine_tuning_full.ipynb](training/fine_tuning_full.ipynb), not run yet) |
+| Dataset now | 8,917 pairs, 7,619 different questions. 7,326 are ready for the next training run ([fine_tuning.ipynb](training/fine_tuning.ipynb), not run yet) |
 | Adapter size | 275 MB |
 | Hardware | AMD Instinct MI300X, ROCm |
 | **Result** | **92%**: 46 of 50 held-out questions gave well-formed pipeline YAML |
