@@ -1,0 +1,259 @@
+# Hand-written pipelines for stand_in.py, in the format the fine-tuned model writes.
+#   words      patterns that must all be in the question; the first match from the top is used
+#   <minutes>  the time period in the question, else `minutes`
+#   <limit>    the first other number in the question, else `limit`
+
+# "Sales by category, excluding returns, in a 10-minute window grouped by store and region"
+- words: [sale|sell|sold|revenue, categor]
+  minutes: 10
+  pipeline: |
+    pipeline:
+      name: sales_by_category
+      version: "1.0"
+      source:
+        type: postgres
+        connection: megastore_primary
+        tables:
+          - {table: orders, primary_key: order_id}
+          - {table: order_items, primary_key: order_item_id}
+          - {table: products, primary_key: product_id}
+          - {table: categories, primary_key: category_id}
+          - {table: stores, primary_key: store_id}
+      transforms:
+        - id: kept_orders
+          type: filter
+          source: orders
+          conditions:
+            - {field: order_status, operator: NOT_EQUALS, value: RETURNED}
+        - id: items_sold
+          type: stream_join
+          left: order_items
+          right: kept_orders
+          join_key: {left: order_id, right: order_id}
+          join_type: INNER
+          output_fields: [order_items.product_id, order_items.total_price, kept_orders.store_id, kept_orders.order_date]
+        - id: with_product
+          type: stream_join
+          left: items_sold
+          right: products
+          join_key: {left: product_id, right: product_id}
+          join_type: INNER
+          output_fields: [items_sold.total_price, items_sold.store_id, items_sold.order_date, products.category_id]
+        - id: with_category
+          type: stream_join
+          left: with_product
+          right: categories
+          join_key: {left: category_id, right: category_id}
+          join_type: INNER
+          output_fields: [with_product.total_price, with_product.store_id, with_product.order_date, categories.category_name]
+        - id: with_store
+          type: stream_join
+          left: with_category
+          right: stores
+          join_key: {left: store_id, right: store_id}
+          join_type: INNER
+          output_fields: [with_category.total_price, with_category.order_date, with_category.category_name, stores.store_name, stores.region]
+        - id: totals
+          type: window_aggregation
+          source: with_store
+          window: {type: TUMBLING, size: <minutes>, unit: MINUTES, watermark_field: order_date}
+          group_by: [category_name, store_name, region]
+          aggregations:
+            - {alias: total_sales, function: SUM, field: total_price}
+      sink:
+        - id: results
+          type: results_table
+          source: totals
+          schema: ANALYTICS
+          table: SALES_BY_CATEGORY
+          write_mode: APPEND
+
+# "Alert when any store has more than 20 returns in 30 minutes"
+- words: [return, store|shop]
+  minutes: 30
+  limit: 20
+  pipeline: |
+    pipeline:
+      name: high_return_stores
+      version: "1.0"
+      source:
+        type: postgres
+        connection: megastore_primary
+        tables:
+          - {table: returns, primary_key: return_id}
+          - {table: orders, primary_key: order_id}
+      transforms:
+        - id: returns_with_store
+          type: stream_join
+          left: returns
+          right: orders
+          join_key: {left: order_id, right: order_id}
+          join_type: INNER
+          output_fields: [returns.return_id, returns.requested_at, orders.store_id]
+        - id: returns_per_store
+          type: window_aggregation
+          source: returns_with_store
+          window: {type: TUMBLING, size: <minutes>, unit: MINUTES, watermark_field: requested_at}
+          group_by: [store_id]
+          aggregations:
+            - {alias: return_count, function: COUNT, field: return_id}
+        - id: too_many
+          type: filter
+          source: returns_per_store
+          conditions:
+            - {field: return_count, operator: GREATER_THAN, value: <limit>}
+      sink:
+        - id: slack_alert
+          type: slack
+          source: too_many
+          channel: "#ops-alerts"
+          webhook_url: "${env.SLACK_WEBHOOK_OPS}"
+          message_template: "Store ${store_id} had ${return_count} returns since ${window_start}"
+
+# "Alert me when inventory falls below 5 units in any warehouse"
+- words: [inventory|stock]
+  limit: 5
+  pipeline: |
+    pipeline:
+      name: low_inventory_alert
+      version: "1.0"
+      source:
+        type: postgres
+        connection: megastore_primary
+        tables:
+          - {table: inventory, primary_key: inventory_id}
+      transforms:
+        - id: low_stock
+          type: filter
+          source: inventory
+          conditions:
+            - {field: warehouse_id, operator: IS_NOT_NULL}
+            - {field: quantity_on_hand, operator: LESS_THAN, value: <limit>}
+      sink:
+        - id: slack_alert
+          type: slack
+          source: low_stock
+          channel: "#ops-alerts"
+          webhook_url: "${env.SLACK_WEBHOOK_OPS}"
+          message_template: "Low stock: product ${product_id} in warehouse ${warehouse_id} has ${quantity_on_hand} left"
+
+# "PLATINUM customer spend by region this hour"
+- words: [platinum, region]
+  minutes: 60
+  pipeline: |
+    pipeline:
+      name: platinum_spend_by_region
+      version: "1.0"
+      source:
+        type: postgres
+        connection: megastore_primary
+        tables:
+          - {table: orders, primary_key: order_id}
+          - {table: customers, primary_key: customer_id}
+          - {table: stores, primary_key: store_id}
+      transforms:
+        - id: platinum_customers
+          type: filter
+          source: customers
+          conditions:
+            - {field: loyalty_tier, operator: EQUALS, value: PLATINUM}
+        - id: platinum_orders
+          type: stream_join
+          left: orders
+          right: platinum_customers
+          join_key: {left: customer_id, right: customer_id}
+          join_type: INNER
+          output_fields: [orders.order_id, orders.store_id, orders.total_amount, orders.order_date]
+        - id: with_region
+          type: stream_join
+          left: platinum_orders
+          right: stores
+          join_key: {left: store_id, right: store_id}
+          join_type: INNER
+          output_fields: [platinum_orders.order_id, platinum_orders.total_amount, platinum_orders.order_date, stores.region]
+        - id: totals
+          type: window_aggregation
+          source: with_region
+          window: {type: TUMBLING, size: <minutes>, unit: MINUTES, watermark_field: order_date}
+          group_by: [region]
+          aggregations:
+            - {alias: total_spend, function: SUM, field: total_amount}
+            - {alias: order_count, function: COUNT, field: order_id}
+      sink:
+        - id: results
+          type: results_table
+          source: totals
+          schema: ANALYTICS
+          table: PLATINUM_SPEND_BY_REGION
+          write_mode: APPEND
+
+# "Hourly GMV by channel, ONLINE versus IN_STORE"
+- words: [gmv|sale|revenue, channel|online]
+  minutes: 60
+  pipeline: |
+    pipeline:
+      name: gmv_by_channel
+      version: "1.0"
+      source:
+        type: postgres
+        connection: megastore_primary
+        tables:
+          - {table: orders, primary_key: order_id}
+      transforms:
+        - id: two_channels
+          type: filter
+          source: orders
+          conditions:
+            - {field: channel, operator: IN, values: [ONLINE, IN_STORE]}
+        - id: totals
+          type: window_aggregation
+          source: two_channels
+          window: {type: TUMBLING, size: <minutes>, unit: MINUTES, watermark_field: order_date}
+          group_by: [channel]
+          aggregations:
+            - {alias: gmv, function: SUM, field: total_amount}
+            - {alias: order_count, function: COUNT, field: order_id}
+      sink:
+        - id: results
+          type: results_table
+          source: totals
+          schema: ANALYTICS
+          table: GMV_BY_CHANNEL
+          write_mode: APPEND
+
+# "Total sales per store in the last 10 minutes"
+- words: [sale|sell|sold|revenue, store|shop]
+  minutes: 10
+  pipeline: |
+    pipeline:
+      name: sales_per_store
+      version: "1.0"
+      source:
+        type: postgres
+        connection: megastore_primary
+        tables:
+          - {table: orders, primary_key: order_id}
+          - {table: stores, primary_key: store_id}
+      transforms:
+        - id: with_store
+          type: stream_join
+          left: orders
+          right: stores
+          join_key: {left: store_id, right: store_id}
+          join_type: INNER
+          output_fields: [orders.order_id, orders.total_amount, orders.order_date, stores.store_name]
+        - id: totals
+          type: window_aggregation
+          source: with_store
+          window: {type: TUMBLING, size: <minutes>, unit: MINUTES, watermark_field: order_date}
+          group_by: [store_name]
+          aggregations:
+            - {alias: total_sales, function: SUM, field: total_amount}
+            - {alias: order_count, function: COUNT, field: order_id}
+      sink:
+        - id: results
+          type: results_table
+          source: totals
+          schema: ANALYTICS
+          table: SALES_PER_STORE
+          write_mode: APPEND

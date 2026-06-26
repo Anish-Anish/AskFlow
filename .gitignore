@@ -1,0 +1,25 @@
+# Python
+.venv/
+venv/
+__pycache__/
+*.pyc
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# React app: downloaded packages and build output
+frontend/node_modules/
+frontend/dist/
+
+# The local Postgres that stack.sh creates
+.stack/
+
+# The fine-tuned model's weights (too large for git)
+*.safetensors
+*.bin
+
+# This computer only
+.DS_Store
+.claude/

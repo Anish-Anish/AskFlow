@@ -1,0 +1,11 @@
+{
+  "files.exclude": {
+    "**/.tests": true,
+    "**/.stack": true,
+    "**/.venv": true,
+    "**/.claude": true,
+    "**/.pytest_cache": true,
+    "**/__pycache__": true,
+    "**/node_modules": true
+  }
+}
