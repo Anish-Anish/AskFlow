@@ -37,7 +37,7 @@ def changed(change):
 def test_the_split_is_the_notebooks():
     training, held_back = held_out.split()
     assert (len(training), len(held_back)) == (828, 207)
-    notebook = (Path(held_out.DATASET).parent.parent / "training/fine_tuning.ipynb").read_text()
+    notebook = (Path(held_out.DATASET).parent.parent / "training/archive/first_run_june_2026.ipynb").read_text()
     shown = "if a shipment item has a quantity_shipped of exactly 50."
     assert shown in notebook and training[0]["instruction"].endswith(shown)
 
