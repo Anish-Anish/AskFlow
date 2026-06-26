@@ -138,17 +138,39 @@ the period to end. A pipeline that fails three times in a row is no longer shown
 | | |
 |---|---|
 | Base model | Qwen2.5-14B-Instruct |
-| Method | QLoRA (4-bit), rank 16, 500 steps (2.4 epochs) |
-| Training examples, this model | 828 of 1,035 question and pipeline pairs; 207 held out |
-| Dataset now | 8,917 pairs, 7,619 different questions. 7,326 are ready for the next training run ([fine_tuning.ipynb](training/fine_tuning.ipynb), not run yet) |
-| Adapter size | 275 MB |
+| Method | QLoRA (4-bit), rank 16 |
+| Adapter | 68,812,800 trained parameters (0.46%), 275 MB |
 | Hardware | AMD Instinct MI300X, ROCm |
-| **Result** | **92%**: 46 of 50 held-out questions gave well-formed pipeline YAML |
+| Dataset | 8,917 question and pipeline pairs, 7,619 different questions |
 
-What the 92% means, and the stricter benchmark built since: [EVALUATION.md](EVALUATION.md).
+### Results
+
+| Model | Trained on | Result | What it measures |
+|---|---|---|---|
+| First run, June 2026 | 828 examples, 207 held out (1,035 in all), 500 steps (about 2.4 epochs) | **92%** (46 of 50 held-out questions) | Well-formed pipeline YAML: it loads and has a pipeline in it. **Not** exact match, **not** correctness |
+| New model | 6,981 examples | not run yet | Exact match, components and more: see [EVALUATION.md](EVALUATION.md) |
 
 The model learned an earlier version of the pipeline format. A few names have changed since, so
 [model_generator.py](backend/services/model_generator.py) renames them as each reply arrives.
+
+## Training
+
+| | |
+|---|---|
+| Data | the three files in `dataset/`, one example per question |
+| Split | 6,981 training, 300 validation, 207 test (kept out until the end) |
+| Method | QLoRA (4-bit), rank 16, alpha 16. Each example ends with the end token; the loss counts only the YAML |
+| Settings | learning rate 2e-4, batch 1 accumulated over 4 steps, 3 epochs, seed 42; validated and saved every 250 steps, best checkpoint kept |
+
+**Run it** on the GPU machine: open [training/fine_tuning.ipynb](training/fine_tuning.ipynb), restart
+the kernel and run every cell in order, once. Expect about 4 hours.
+
+**Where the results are:** the model in `training/final_model_full/`; the losses in
+`training/results/training_log.json` and `loss.png`; the scores and every reply in
+`training/results/evaluation.json`; the exact package versions in `training/environment.txt`.
+
+**The first run** is kept, with its outputs, in [training/archive](training/archive/README.md). The
+notebook changed since: an end token, a validation split, and a loss on the answer only.
 
 ## Known limits
 
