@@ -23,3 +23,7 @@ frontend/dist/
 # This computer only
 .DS_Store
 .claude/
+
+# Training runs and caches
+unsloth_compiled_cache/
+training/outputs*/

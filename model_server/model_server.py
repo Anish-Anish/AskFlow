@@ -52,7 +52,7 @@ app = Flask(__name__)
 
 class GenRequest(BaseModel):
     query: str
-    max_new_tokens: int = 300
+    max_new_tokens: int = 1024
     temperature: float = 0.0        # 0 = greedy: the same question gives the same answer
 
 

@@ -1,5 +1,3 @@
-# /workspace/shared/code space/Megastorepipeline/model.py
-
 import sys
 import os
 
@@ -16,5 +14,5 @@ model, tokenizer = FastLanguageModel.from_pretrained(model_path, load_in_4bit=Tr
 
 query = "Alert me when inventory falls below 5 units in any warehouse"
 prompt = f"### Instruction:\n{query}\n\n### Response:\n"
-yaml_output = safe_generate(model, tokenizer, prompt, max_new_tokens=300)
+yaml_output = safe_generate(model, tokenizer, prompt, max_new_tokens=1024)
 print("Generated YAML:\n", yaml_output)
